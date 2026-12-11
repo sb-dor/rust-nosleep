@@ -1,6 +1,6 @@
 use crate::app::{Route, Ui};
 use dioxus::prelude::*;
-use nosleep_core::bug_report::{issue_url, validate, BugLabel, BugReportDraft};
+use nosleep_core::bug_report::{issue_url, validate, BugField, BugLabel, BugReportDraft};
 use nosleep_core::dependencies::Dependencies;
 use nosleep_core::i18n::Key;
 
@@ -34,30 +34,26 @@ pub fn ReportView() -> Element {
             }
             h1 { "{lang.t(Key::ReportBug)}" }
             div { class: "field",
-                label { "{lang.t(Key::BugTitleLabel)}" }
-                input { value: "{title}", oninput: move |e| title.set(e.value()) }
+                label { r#for: "bug-title", "{lang.t(Key::BugTitleLabel)}" }
+                input { id: "bug-title", value: "{title}", oninput: move |e| title.set(e.value()) }
                 if show {
-                    for err in errors.iter().filter(|e| matches!(e,
-                        nosleep_core::bug_report::BugReportError::TitleEmpty
-                        | nosleep_core::bug_report::BugReportError::TitleTooShort
-                        | nosleep_core::bug_report::BugReportError::TitleTooLong)) {
+                    for err in errors.iter().filter(|e| e.field() == BugField::Title) {
                         p { class: "error-text", "{lang.form_error_text(*err)}" }
                     }
                 }
             }
             div { class: "field",
-                label { "{lang.t(Key::BugDescriptionLabel)}" }
-                textarea { value: "{description}", oninput: move |e| description.set(e.value()) }
+                label { r#for: "bug-description", "{lang.t(Key::BugDescriptionLabel)}" }
+                textarea { id: "bug-description", value: "{description}", oninput: move |e| description.set(e.value()) }
                 if show {
-                    for err in errors.iter().filter(|e| matches!(e,
-                        nosleep_core::bug_report::BugReportError::DescriptionEmpty)) {
+                    for err in errors.iter().filter(|e| e.field() == BugField::Description) {
                         p { class: "error-text", "{lang.form_error_text(*err)}" }
                     }
                 }
             }
             div { class: "field",
-                label { "{lang.t(Key::BugTypeLabel)}" }
-                div { class: "chips",
+                label { id: "bug-type-label", "{lang.t(Key::BugTypeLabel)}" }
+                div { class: "chips", role: "group", "aria-labelledby": "bug-type-label",
                     for l in BugLabel::ALL {
                         button {
                             key: "{l.name()}",

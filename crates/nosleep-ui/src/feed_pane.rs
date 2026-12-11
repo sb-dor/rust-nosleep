@@ -83,6 +83,7 @@ pub fn FeedPane() -> Element {
                 input {
                     class: "search", r#type: "search", value: "{query}",
                     placeholder: "{lang.t(Key::SearchHint)}",
+                    "aria-label": "{lang.t(Key::SearchHint)}",
                     oninput: on_search,
                 }
                 div { class: "chips",
@@ -129,7 +130,7 @@ pub fn FeedPane() -> Element {
                             p { "{lang.error_text(error)}" }
                             button { class: "btn secondary", onclick: move |_| retry_page(), "{lang.t(Key::TryAgain)}" }
                         } else if processing {
-                            div { class: "spinner" }
+                            div { class: "spinner", role: "status", "aria-label": "{lang.t(Key::Loading)}" }
                         } else if data.has_more {
                             button { class: "btn secondary", onclick: move |_| more_page(), "{lang.t(Key::LoadMore)}" }
                         }

@@ -1,7 +1,7 @@
 //! UI-free core of NoSleep.
 //!
 //! Nothing in this crate knows about a GUI toolkit. The UI crate only talks to the
-//! controllers (`feed`, `article`, `bug_report`) and the models; repositories and the
+//! controllers (`feed`, `article`), the `bug_report` form logic, `search` and the models; repositories and the
 //! HTTP client are wired together at startup (see `dependencies`).
 
 pub mod article;

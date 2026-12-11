@@ -9,6 +9,8 @@
   --text: #f2e9e9;
   --muted: #a08f8f;
   --author: #ff9a3c;
+  --on-accent: #fff;
+  --shadow: rgba(0, 0, 0, 0.5);
   --green: #2fa35b;
   --red: #e0384f;
   --radius: 12px;
@@ -52,14 +54,14 @@ button, input, textarea { font: inherit; color: inherit; }
   white-space: nowrap; padding: 6px 14px; border-radius: 999px; cursor: pointer;
   background: var(--surface); border: 1px solid var(--border); font-size: 0.85rem;
 }
-.chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 .feed-list { flex: 1; overflow-y: auto; padding: var(--gap); display: grid; gap: var(--gap); align-content: start; }
 
 .card {
   display: block; text-decoration: none; padding: 14px; border-radius: var(--radius);
   background: var(--surface); border: 1px solid var(--border);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 2px 12px var(--shadow);
 }
 .card:hover { border-color: var(--accent); }
 .card.active { border-color: var(--accent); background: var(--surface-2); }
@@ -76,7 +78,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .state-box h2 { color: var(--text); margin: 0 0 8px; font-size: 1.1rem; }
 .btn {
   display: inline-block; margin-top: 12px; padding: 10px 20px; border-radius: 999px; cursor: pointer;
-  background: var(--accent); border: 0; color: #fff; text-decoration: none; font-weight: 600;
+  background: var(--accent); border: 0; color: var(--on-accent); text-decoration: none; font-weight: 600;
 }
 .btn.secondary { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
 .spinner {

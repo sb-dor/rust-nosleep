@@ -45,6 +45,27 @@ pub enum BugReportError {
     RepoInvalid,
 }
 
+/// Which form field an error belongs to, so a view needs no list of variants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BugField {
+    Title,
+    Description,
+    /// Not a field the user fills in (a build-time mistake).
+    Form,
+}
+
+impl BugReportError {
+    pub fn field(self) -> BugField {
+        match self {
+            BugReportError::TitleEmpty
+            | BugReportError::TitleTooShort
+            | BugReportError::TitleTooLong => BugField::Title,
+            BugReportError::DescriptionEmpty => BugField::Description,
+            BugReportError::RepoInvalid => BugField::Form,
+        }
+    }
+}
+
 pub const TITLE_MIN: usize = 5;
 pub const TITLE_MAX: usize = 120;
 

@@ -1,3 +1,5 @@
+// A command-line tool: printing the request log to stdout is its job.
+#![allow(clippy::print_stdout)]
 //! A tiny local "Reddit". Same URLs and JSON shape as the real one, so the app's real
 //! HTTP client (`HttpRedditApi`) talks to it exactly as it would to Reddit, and you can
 //! watch every request in this terminal.

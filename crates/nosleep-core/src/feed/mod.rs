@@ -1,4 +1,4 @@
-//! Feed feature: `models` (state), `data` (repository), `controller`.
+//! Feed feature: `data` (repository), `controller` (state machine and its states).
 //! The UI should import only the controller and its state.
 
 mod controller;

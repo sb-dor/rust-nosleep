@@ -11,3 +11,6 @@ nosleep-core = { path = "../../crates/nosleep-core" }
 axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time"] }
 serde_json.workspace = true
+
+[lints]
+workspace = true

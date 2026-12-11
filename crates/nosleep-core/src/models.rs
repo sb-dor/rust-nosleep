@@ -1,4 +1,5 @@
-//! The feature's own models. Wire (JSON) shapes live in `reddit::wire` and never leak.
+//! The models the whole app shares. Raw JSON is read in `reddit::parse` and never leaks:
+//! everything above it sees only these types.
 
 /// Sorting of a subreddit feed. Reddit endpoint name = `as_path()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

@@ -5,9 +5,9 @@ default:
 # Format, lint, test: the same checks CI runs.
 check:
     cargo fmt --all --check
-    cargo clippy --workspace --all-targets -- -D warnings
-    cargo test --workspace
-    cargo check -p nosleep --target wasm32-unknown-unknown
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo test --workspace --locked
+    cargo check -p nosleep --target wasm32-unknown-unknown --locked
 
 test:
     cargo test --workspace

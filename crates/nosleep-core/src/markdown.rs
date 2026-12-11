@@ -49,7 +49,12 @@ pub fn to_safe_html(markdown: &str) -> String {
     });
     let mut out = String::with_capacity(markdown.len() * 2);
     html::push_html(&mut out, events);
-    out
+    // Links must not replace the app's own page. Raw HTML was escaped above, so the only
+    // `<a href=` in `out` are the ones the Markdown writer produced.
+    out.replace(
+        "<a href=",
+        "<a target=\"_blank\" rel=\"noopener noreferrer\" href=",
+    )
 }
 
 /// Plain text of a Markdown body (no formatting, no HTML), for card previews.
@@ -117,6 +122,11 @@ mod tests {
             assert!(h.contains("href=\"#\""), "{md} -> {h}");
         }
         assert!(to_safe_html("[ok](https://example.com)").contains("href=\"https://example.com\""));
+        let h = to_safe_html("[ok](https://example.com)");
+        assert!(h.contains("rel=\"noopener noreferrer\"") && h.contains("target=\"_blank\""));
+        // A literal "<a href=" typed by the author stays escaped text, not a tag.
+        let t = to_safe_html("<a href=\"https://x.y\">hi</a>");
+        assert!(!t.contains("<a target"), "{t}");
     }
 
     #[test]

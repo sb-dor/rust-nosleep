@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 nosleep-core = { path = "../nosleep-core" }
 dioxus = { version = "0.7", features = ["router"] }

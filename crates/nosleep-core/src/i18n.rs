@@ -1,0 +1,297 @@
+//! Localization (en, ru). Typed keys + exhaustive `match`: a missing translation is a
+//! compile error, not a blank label at runtime. Plurals are real functions (Russian
+//! needs three forms). For this app's size that beats a runtime catalogue; the Fluent
+//! route stays open if the string count grows (see docs).
+
+use crate::bug_report::{BugLabel, BugReportError};
+use crate::error::{ApiError, AppError};
+use crate::models::SortMode;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Lang {
+    #[default]
+    En,
+    Ru,
+}
+
+impl Lang {
+    pub const ALL: [Lang; 2] = [Lang::En, Lang::Ru];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::En => "en",
+            Lang::Ru => "ru",
+        }
+    }
+    pub fn native_name(self) -> &'static str {
+        match self {
+            Lang::En => "English",
+            Lang::Ru => "Русский",
+        }
+    }
+    /// From a browser/OS locale tag like `ru-RU`; anything unknown is English.
+    pub fn from_tag(tag: &str) -> Lang {
+        if tag.trim().to_ascii_lowercase().starts_with("ru") {
+            Lang::Ru
+        } else {
+            Lang::En
+        }
+    }
+    pub fn just_now(self) -> &'static str {
+        match self {
+            Lang::En => "just now",
+            Lang::Ru => "только что",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    AppTitle,
+    SearchHint,
+    Loading,
+    NoStories,
+    NoStoriesHint,
+    TryAgain,
+    LoadMore,
+    Back,
+    NoComments,
+    OpenOnReddit,
+    SelectStory,
+    Nsfw,
+    Spoiler,
+    Pinned,
+    Locked,
+    ReportBug,
+    BugTitleLabel,
+    BugDescriptionLabel,
+    BugTypeLabel,
+    BugOpen,
+    BugHint,
+    Language,
+    ErrorTitle,
+    ErrNetwork,
+    ErrNotFound,
+    ErrRateLimited,
+    ErrServer,
+    ErrUnexpected,
+    ErrTitleEmpty,
+    ErrTitleTooShort,
+    ErrTitleTooLong,
+    ErrDescriptionEmpty,
+}
+
+impl Lang {
+    pub fn t(self, key: Key) -> &'static str {
+        match self {
+            Lang::En => en(key),
+            Lang::Ru => ru(key),
+        }
+    }
+}
+
+fn en(k: Key) -> &'static str {
+    match k {
+        Key::AppTitle => "NoSleep",
+        Key::SearchHint => "Search a subreddit (3+ letters)",
+        Key::Loading => "Loading…",
+        Key::NoStories => "No Stories Found",
+        Key::NoStoriesHint => "Try another subreddit.",
+        Key::TryAgain => "Try again",
+        Key::LoadMore => "Load more",
+        Key::Back => "Back",
+        Key::NoComments => "No comments yet",
+        Key::OpenOnReddit => "Open on Reddit",
+        Key::SelectStory => "Select a story to read",
+        Key::Nsfw => "NSFW",
+        Key::Spoiler => "Spoiler",
+        Key::Pinned => "Pinned",
+        Key::Locked => "Locked",
+        Key::ReportBug => "Report a bug",
+        Key::BugTitleLabel => "Title",
+        Key::BugDescriptionLabel => "What happened?",
+        Key::BugTypeLabel => "Type",
+        Key::BugOpen => "Continue on GitHub",
+        Key::BugHint => "Opens a pre-filled GitHub issue. You send it from your own account.",
+        Key::Language => "Language",
+        Key::ErrorTitle => "Something went wrong",
+        Key::ErrNetwork => "No connection. Check your network and try again.",
+        Key::ErrNotFound => "Nothing here: the subreddit or post does not exist or is private.",
+        Key::ErrRateLimited => "Reddit asked us to slow down. Try again in a minute.",
+        Key::ErrServer => "Reddit is having trouble. Try again later.",
+        Key::ErrUnexpected => "Unexpected error.",
+        Key::ErrTitleEmpty => "Enter a title.",
+        Key::ErrTitleTooShort => "Title is too short.",
+        Key::ErrTitleTooLong => "Title is too long.",
+        Key::ErrDescriptionEmpty => "Describe the problem.",
+    }
+}
+
+fn ru(k: Key) -> &'static str {
+    match k {
+        Key::AppTitle => "NoSleep",
+        Key::SearchHint => "Поиск сабреддита (от 3 букв)",
+        Key::Loading => "Загрузка…",
+        Key::NoStories => "Историй не найдено",
+        Key::NoStoriesHint => "Попробуйте другой сабреддит.",
+        Key::TryAgain => "Повторить",
+        Key::LoadMore => "Загрузить ещё",
+        Key::Back => "Назад",
+        Key::NoComments => "Комментариев пока нет",
+        Key::OpenOnReddit => "Открыть на Reddit",
+        Key::SelectStory => "Выберите историю для чтения",
+        Key::Nsfw => "18+",
+        Key::Spoiler => "Спойлер",
+        Key::Pinned => "Закреплено",
+        Key::Locked => "Закрыто",
+        Key::ReportBug => "Сообщить об ошибке",
+        Key::BugTitleLabel => "Заголовок",
+        Key::BugDescriptionLabel => "Что произошло?",
+        Key::BugTypeLabel => "Тип",
+        Key::BugOpen => "Продолжить на GitHub",
+        Key::BugHint => "Откроется заполненный issue на GitHub. Отправляете вы его со своего аккаунта.",
+        Key::Language => "Язык",
+        Key::ErrorTitle => "Что-то пошло не так",
+        Key::ErrNetwork => "Нет соединения. Проверьте сеть и повторите.",
+        Key::ErrNotFound => "Здесь пусто: сабреддита или поста нет, либо он закрыт.",
+        Key::ErrRateLimited => "Reddit просит не спешить. Повторите через минуту.",
+        Key::ErrServer => "У Reddit неполадки. Повторите позже.",
+        Key::ErrUnexpected => "Непредвиденная ошибка.",
+        Key::ErrTitleEmpty => "Введите заголовок.",
+        Key::ErrTitleTooShort => "Слишком короткий заголовок.",
+        Key::ErrTitleTooLong => "Слишком длинный заголовок.",
+        Key::ErrDescriptionEmpty => "Опишите проблему.",
+    }
+}
+
+impl Lang {
+    pub fn sort_name(self, s: SortMode) -> &'static str {
+        match (self, s) {
+            (Lang::En, SortMode::New) => "Newest",
+            (Lang::En, SortMode::Top) => "Top rated",
+            (Lang::En, SortMode::Controversial) => "Controversial",
+            (Lang::En, SortMode::Hot) => "Hot",
+            (Lang::Ru, SortMode::New) => "Новые",
+            (Lang::Ru, SortMode::Top) => "Лучшие",
+            (Lang::Ru, SortMode::Controversial) => "Спорные",
+            (Lang::Ru, SortMode::Hot) => "Горячие",
+        }
+    }
+
+    pub fn bug_label_name(self, l: BugLabel) -> &'static str {
+        match (self, l) {
+            (Lang::En, BugLabel::Bug) => "Bug",
+            (Lang::En, BugLabel::Enhancement) => "Idea",
+            (Lang::En, BugLabel::Documentation) => "Documentation",
+            (Lang::Ru, BugLabel::Bug) => "Ошибка",
+            (Lang::Ru, BugLabel::Enhancement) => "Идея",
+            (Lang::Ru, BugLabel::Documentation) => "Документация",
+        }
+    }
+
+    /// The one function that turns any error into text for the user.
+    pub fn error_text(self, e: &AppError) -> &'static str {
+        match e {
+            AppError::Api(a) => match a {
+                ApiError::Network(_) => self.t(Key::ErrNetwork),
+                ApiError::NotFound => self.t(Key::ErrNotFound),
+                ApiError::RateLimited => self.t(Key::ErrRateLimited),
+                ApiError::Status(c) if *c >= 500 => self.t(Key::ErrServer),
+                ApiError::Status(_) | ApiError::Malformed(_) => self.t(Key::ErrUnexpected),
+            },
+        }
+    }
+
+    pub fn form_error_text(self, e: BugReportError) -> &'static str {
+        self.t(match e {
+            BugReportError::TitleEmpty => Key::ErrTitleEmpty,
+            BugReportError::TitleTooShort => Key::ErrTitleTooShort,
+            BugReportError::TitleTooLong => Key::ErrTitleTooLong,
+            BugReportError::DescriptionEmpty => Key::ErrDescriptionEmpty,
+        })
+    }
+
+    pub fn comments_count(self, n: u32) -> String {
+        match self {
+            Lang::En => format!("{n} comment{}", if n == 1 { "" } else { "s" }),
+            Lang::Ru => format!(
+                "{n} {}",
+                plural_ru(n, "комментарий", "комментария", "комментариев")
+            ),
+        }
+    }
+
+    pub fn more_replies(self, n: u32) -> String {
+        match self {
+            Lang::En => format!("{n} more {} on Reddit", if n == 1 { "reply" } else { "replies" }),
+            Lang::Ru => format!(
+                "ещё {n} {} на Reddit",
+                plural_ru(n, "ответ", "ответа", "ответов")
+            ),
+        }
+    }
+}
+
+/// Russian plural: 1 (but not 11), 2-4 (but not 12-14), everything else.
+pub fn plural_ru(n: u32, one: &'static str, few: &'static str, many: &'static str) -> &'static str {
+    let (m10, m100) = (n % 10, n % 100);
+    if m10 == 1 && m100 != 11 {
+        one
+    } else if (2..=4).contains(&m10) && !(12..=14).contains(&m100) {
+        few
+    } else {
+        many
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn russian_plurals() {
+        let f = |n| Lang::Ru.comments_count(n);
+        assert_eq!(f(1), "1 комментарий");
+        assert_eq!(f(2), "2 комментария");
+        assert_eq!(f(5), "5 комментариев");
+        assert_eq!(f(11), "11 комментариев");
+        assert_eq!(f(12), "12 комментариев");
+        assert_eq!(f(21), "21 комментарий");
+        assert_eq!(f(22), "22 комментария");
+        assert_eq!(f(0), "0 комментариев");
+        assert_eq!(f(111), "111 комментариев");
+    }
+
+    #[test]
+    fn english_plurals() {
+        assert_eq!(Lang::En.comments_count(1), "1 comment");
+        assert_eq!(Lang::En.comments_count(0), "0 comments");
+        assert_eq!(Lang::En.more_replies(1), "1 more reply on Reddit");
+        assert_eq!(Lang::En.more_replies(7), "7 more replies on Reddit");
+    }
+
+    #[test]
+    fn every_error_has_text_in_every_language() {
+        let errs = [
+            ApiError::Network("x".into()),
+            ApiError::NotFound,
+            ApiError::RateLimited,
+            ApiError::Status(500),
+            ApiError::Status(400),
+            ApiError::Malformed("x".into()),
+        ];
+        for lang in Lang::ALL {
+            for e in &errs {
+                assert!(!lang.error_text(&AppError::Api(e.clone())).is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn locale_tags() {
+        assert_eq!(Lang::from_tag("ru-RU"), Lang::Ru);
+        assert_eq!(Lang::from_tag("RU"), Lang::Ru);
+        assert_eq!(Lang::from_tag("en-US"), Lang::En);
+        assert_eq!(Lang::from_tag("de"), Lang::En);
+    }
+}

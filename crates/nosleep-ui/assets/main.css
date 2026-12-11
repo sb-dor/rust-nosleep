@@ -46,7 +46,8 @@ button, input, textarea { font: inherit; color: inherit; }
   background: var(--surface); border: 1px solid var(--border); outline: none;
 }
 .search:focus { border-color: var(--accent); }
-.chips { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; padding-bottom: 2px; }
+.chips { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
 .chip {
   white-space: nowrap; padding: 6px 14px; border-radius: 999px; cursor: pointer;
   background: var(--surface); border: 1px solid var(--border); font-size: 0.85rem;

@@ -47,3 +47,9 @@ android-fake:
 
 android-demo:
     cd apps/nosleep && NOSLEEP_DEMO=1 dx serve --platform android --no-default-features --features mobile
+
+# --- iOS simulator (needs Xcode + `rustup target add aarch64-apple-ios-sim`) ---
+# Do NOT pass --device: that targets a real iPhone. dx then builds, installs, but may not launch;
+# launch it with: xcrun simctl launch booted com.example.Nosleep
+ios-demo:
+    cd apps/nosleep && NOSLEEP_DEMO=1 dx serve --ios --no-default-features --features mobile

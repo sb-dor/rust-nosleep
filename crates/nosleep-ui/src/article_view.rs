@@ -14,7 +14,7 @@ const INDENT_PX: u32 = 14;
 #[component]
 pub fn StoryView(id: String) -> Element {
     let deps = use_context::<Dependencies>();
-    let lang = (use_context::<Ui>().lang)();
+    let lang: Lang = (use_context::<Ui>().lang)();
     let ArticleSig(state) = use_context::<ArticleSig>();
 
     // (Re)load whenever the id in the address changes.

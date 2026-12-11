@@ -91,6 +91,8 @@ fn Shell() -> Element {
     } else {
         "shell"
     };
+    #[cfg(target_os = "android")]
+    crate::android_back::use_android_back(detail_open);
     rsx! {
         div { class: "{class}",
             FeedPane {}

@@ -38,3 +38,12 @@ web-fake:
 
 desktop-fake:
     cd apps/nosleep && NOSLEEP_API_BASE=http://127.0.0.1:8787 dx serve --platform desktop --no-default-features --features desktop
+
+# --- Android (emulator must be running; first build takes ~5 min) ---
+# Needs: Android SDK + NDK 27, JAVA_HOME (Android Studio's jbr works), `dx` 0.7.10.
+# 10.0.2.2 is how the emulator reaches your computer's localhost (use with `just fake-server`).
+android-fake:
+    cd apps/nosleep && NOSLEEP_API_BASE=http://10.0.2.2:8787 dx serve --platform android --no-default-features --features mobile
+
+android-demo:
+    cd apps/nosleep && NOSLEEP_DEMO=1 dx serve --platform android --no-default-features --features mobile

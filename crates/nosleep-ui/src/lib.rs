@@ -2,6 +2,8 @@
 //! through controllers and models (`Dependencies`), never to a repository or HTTP.
 
 // The Routable derive emits an "unreachable call" lint in generated code.
+#[cfg(target_os = "android")]
+mod android_back;
 #[allow(unreachable_code)]
 mod app;
 mod article_view;

@@ -38,6 +38,38 @@ pub fn to_safe_html(markdown: &str) -> String {
     out
 }
 
+/// Plain text of a Markdown body (no formatting, no HTML), for card previews.
+pub fn plain_text(markdown: &str) -> String {
+    let mut out = String::new();
+    for ev in Parser::new(markdown) {
+        match ev {
+            Event::Text(t) | Event::Code(t) => out.push_str(&t),
+            Event::SoftBreak
+            | Event::HardBreak
+            | Event::End(TagEnd::Paragraph | TagEnd::Item | TagEnd::Heading(_)) => {
+                if !out.ends_with(' ') {
+                    out.push(' ');
+                }
+            }
+            _ => {}
+        }
+    }
+    out.trim().to_owned()
+}
+
+/// Cuts to at most `max` user-perceived characters (graphemes, not bytes or code
+/// points: an emoji with a skin tone must not be split) and adds an ellipsis.
+pub fn truncate_graphemes(text: &str, max: usize) -> String {
+    use unicode_segmentation::UnicodeSegmentation;
+    let mut it = text.graphemes(true);
+    let head: String = it.by_ref().take(max).collect();
+    if it.next().is_some() {
+        format!("{}…", head.trim_end())
+    } else {
+        head
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -73,5 +105,21 @@ mod tests {
         let h = to_safe_html("![a cat](https://x.test/c.png)");
         assert!(!h.contains("<img"), "{h}");
         assert!(h.contains("a cat"), "{h}");
+    }
+
+    #[test]
+    fn plain_text_strips_formatting() {
+        assert_eq!(plain_text("It was **bad**.\n\n- one\n- two"), "It was bad. one two");
+        assert_eq!(plain_text("<b>x</b>"), "x");
+    }
+
+    #[test]
+    fn truncation_respects_graphemes() {
+        assert_eq!(truncate_graphemes("hello", 10), "hello");
+        assert_eq!(truncate_graphemes("hello world", 5), "hello…");
+        // family emoji is ONE grapheme made of 7 code points
+        let fam = "👨‍👩‍👧";
+        assert_eq!(truncate_graphemes(&format!("{fam}{fam}{fam}"), 2), format!("{fam}{fam}…"));
+        assert_eq!(truncate_graphemes("привет мир", 6), "привет…");
     }
 }

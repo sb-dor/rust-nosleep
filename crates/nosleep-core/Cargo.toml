@@ -17,6 +17,7 @@ pulldown-cmark.workspace = true
 url.workspace = true
 tracing.workspace = true
 web-time = "1"
+unicode-segmentation = "1"
 
 [dev-dependencies]
 futures = { workspace = true, features = ["executor"] }

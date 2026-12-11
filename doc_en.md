@@ -53,6 +53,22 @@ Build-time settings (the equivalent of `--dart-define`), read in `apps/nosleep/s
 | `NOSLEEP_DEMO` | any value turns demo mode on | off |
 | `NOSLEEP_ISSUES_REPO` | `owner/repo` that bug reports go to | `sb-dor/rust-nosleep` |
 
+
+### A local "fake Reddit": see the real requests
+
+Unlike `NOSLEEP_DEMO` (which uses no network at all), the `apps/fake-server` crate is a small HTTP server on your computer with Reddit's URLs and JSON shape. The app uses the **same** `HttpRedditApi` as with real Reddit, so you see real requests.
+
+```bash
+just fake-server   # terminal 1: server on http://127.0.0.1:8787, prints EVERY request
+just web-fake      # terminal 2: the app in the browser, pointed at that server
+```
+
+The server terminal prints lines like `200   402 ms  GET /r/nosleep/new.json?limit=10&raw_json=1`: status, time, method and the address with the `after` cursor. Scroll the feed, change the sort, search, open articles and watch them turn into requests. Responses are deliberately delayed 400 ms (`FAKE_DELAY_MS`) so spinners are visible.
+
+To see error handling, type special names in the search box: `ratelimit` (429), `broken` (500 with garbage), `private` or `doesnotexist` (404), `slow` (answers after 3 s). Sorts return different orders, and the server sends CORS headers so the web build works too.
+
+For verification the crate has tests where the real `HttpRedditApi` calls this server over HTTP (`cargo test -p fake-server`).
+
 ---
 
 ## 3. The big picture

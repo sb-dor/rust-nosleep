@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/nosleep-core", "crates/nosleep-ui", "apps/nosleep"]
+members = ["crates/nosleep-core", "crates/nosleep-ui", "apps/nosleep", "apps/fake-server"]
 
 [workspace.package]
 version = "0.1.0"

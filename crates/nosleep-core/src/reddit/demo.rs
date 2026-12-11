@@ -10,7 +10,7 @@ const ARTICLE_JSON: &str = include_str!("../../tests/fixtures/article.json");
 
 pub struct DemoRedditApi;
 
-fn demo_posts() -> Vec<Post> {
+pub fn demo_posts() -> Vec<Post> {
     (1..=25)
         .map(|n| Post {
             id: format!("demo{n}"),

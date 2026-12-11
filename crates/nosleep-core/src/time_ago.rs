@@ -81,6 +81,10 @@ mod tests {
         let now = 10_000_000;
         assert_eq!(time_ago(Lang::Ru, now, now - 3 * 3600), "3 ч назад");
         assert_eq!(time_ago(Lang::Ru, now, now - 20), "только что");
-        assert_eq!(time_ago(Lang::Ru, now, now + 999), "только что", "clock skew is not negative");
+        assert_eq!(
+            time_ago(Lang::Ru, now, now + 999),
+            "только что",
+            "clock skew is not negative"
+        );
     }
 }

@@ -12,7 +12,11 @@ pub enum BugLabel {
 }
 
 impl BugLabel {
-    pub const ALL: [BugLabel; 3] = [BugLabel::Bug, BugLabel::Enhancement, BugLabel::Documentation];
+    pub const ALL: [BugLabel; 3] = [
+        BugLabel::Bug,
+        BugLabel::Enhancement,
+        BugLabel::Documentation,
+    ];
     /// GitHub label name.
     pub fn name(self) -> &'static str {
         match self {
@@ -60,7 +64,11 @@ pub fn validate(d: &BugReportDraft) -> Vec<BugReportError> {
 }
 
 /// `repo` is `owner/name`; `app_info` e.g. `NoSleep 0.1.0 (web)`.
-pub fn issue_url(repo: &str, d: &BugReportDraft, app_info: &str) -> Result<url::Url, Vec<BugReportError>> {
+pub fn issue_url(
+    repo: &str,
+    d: &BugReportDraft,
+    app_info: &str,
+) -> Result<url::Url, Vec<BugReportError>> {
     let errs = validate(d);
     if !errs.is_empty() {
         return Err(errs);
@@ -80,7 +88,11 @@ mod tests {
     use super::*;
 
     fn draft(t: &str, d: &str) -> BugReportDraft {
-        BugReportDraft { title: t.into(), description: d.into(), label: BugLabel::Enhancement }
+        BugReportDraft {
+            title: t.into(),
+            description: d.into(),
+            label: BugLabel::Enhancement,
+        }
     }
 
     #[test]
@@ -89,8 +101,14 @@ mod tests {
             validate(&draft("", "")),
             [BugReportError::TitleEmpty, BugReportError::DescriptionEmpty]
         );
-        assert_eq!(validate(&draft("abc", "x")), [BugReportError::TitleTooShort]);
-        assert_eq!(validate(&draft(&"x".repeat(121), "x")), [BugReportError::TitleTooLong]);
+        assert_eq!(
+            validate(&draft("abc", "x")),
+            [BugReportError::TitleTooShort]
+        );
+        assert_eq!(
+            validate(&draft(&"x".repeat(121), "x")),
+            [BugReportError::TitleTooLong]
+        );
         assert!(validate(&draft("A real title", "details")).is_empty());
     }
 
@@ -103,7 +121,10 @@ mod tests {
         assert_eq!(q["labels"], "enhancement");
         assert!(q["body"].starts_with("line1\nline2"));
         assert!(q["body"].ends_with("NoSleep 0.1"));
-        assert!(!u.as_str().contains("Crash & burn"), "ampersand must be percent-encoded");
+        assert!(
+            !u.as_str().contains("Crash & burn"),
+            "ampersand must be percent-encoded"
+        );
     }
 
     #[test]

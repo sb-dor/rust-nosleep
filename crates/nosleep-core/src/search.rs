@@ -11,7 +11,10 @@ pub const DEBOUNCE_MS: u64 = 1000;
 /// same; fewer than 3 characters, or characters Reddit does not allow, mean the default.
 pub fn effective_subreddit(input: &str) -> String {
     let t = input.trim().trim_start_matches('/');
-    let t = t.strip_prefix("r/").or_else(|| t.strip_prefix("R/")).unwrap_or(t);
+    let t = t
+        .strip_prefix("r/")
+        .or_else(|| t.strip_prefix("R/"))
+        .unwrap_or(t);
     let valid = t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     if t.chars().count() < MIN_QUERY_LEN || !valid || t.len() > 64 {
         DEFAULT_SUBREDDIT.to_owned()

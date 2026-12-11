@@ -8,7 +8,10 @@ use crate::models::{Article, Comment, FeedPage, Post};
 use serde_json::Value;
 
 fn s(v: &Value, key: &str) -> String {
-    v.get(key).and_then(Value::as_str).unwrap_or_default().to_owned()
+    v.get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
 }
 fn i(v: &Value, key: &str) -> i64 {
     // Reddit sends created_utc as a float (1.7e9), score as an int.
@@ -47,8 +50,7 @@ fn listing_children(listing: &Value) -> Result<&Vec<Value>, ApiError> {
 
 /// Parses `GET /r/{sub}/{sort}.json`.
 pub fn parse_feed(json: &str) -> Result<FeedPage, ApiError> {
-    let root: Value =
-        serde_json::from_str(json).map_err(|e| ApiError::Malformed(e.to_string()))?;
+    let root: Value = serde_json::from_str(json).map_err(|e| ApiError::Malformed(e.to_string()))?;
     let children = listing_children(&root)?;
     let posts = children
         .iter()
@@ -68,8 +70,7 @@ pub fn parse_feed(json: &str) -> Result<FeedPage, ApiError> {
 
 /// Parses `GET /comments/{id}.json` (an array of two listings: the post, the comments).
 pub fn parse_article(json: &str) -> Result<Article, ApiError> {
-    let root: Value =
-        serde_json::from_str(json).map_err(|e| ApiError::Malformed(e.to_string()))?;
+    let root: Value = serde_json::from_str(json).map_err(|e| ApiError::Malformed(e.to_string()))?;
     let parts = root
         .as_array()
         .filter(|a| a.len() >= 2)
@@ -83,7 +84,11 @@ pub fn parse_article(json: &str) -> Result<Article, ApiError> {
         .ok_or(ApiError::NotFound)?;
 
     let (comments, hidden_replies) = flatten_comments(listing_children(&parts[1])?);
-    Ok(Article { post, comments, hidden_replies })
+    Ok(Article {
+        post,
+        comments,
+        hidden_replies,
+    })
 }
 
 /// Depth-first, in Reddit's order, with an explicit stack.
@@ -97,7 +102,9 @@ pub fn flatten_comments(top: &[Value]) -> (Vec<Comment>, u32) {
     while let Some((node, depth)) = stack.pop() {
         match node.get("kind").and_then(Value::as_str) {
             Some("t1") => {
-                let Some(data) = node.get("data") else { continue };
+                let Some(data) = node.get("data") else {
+                    continue;
+                };
                 out.push(Comment {
                     id: s(data, "id"),
                     author: s(data, "author"),
@@ -119,11 +126,7 @@ pub fn flatten_comments(top: &[Value]) -> (Vec<Comment>, u32) {
                 }
             }
             Some("more") => {
-                let count = node
-                    .get("data")
-                    .map(|d| i(d, "count"))
-                    .unwrap_or(0)
-                    .max(0) as u32;
+                let count = node.get("data").map(|d| i(d, "count")).unwrap_or(0).max(0) as u32;
                 hidden = hidden.saturating_add(count);
             }
             _ => {}
@@ -160,7 +163,10 @@ mod tests {
 
     #[test]
     fn feed_rejects_garbage() {
-        assert!(matches!(parse_feed("not json"), Err(ApiError::Malformed(_))));
+        assert!(matches!(
+            parse_feed("not json"),
+            Err(ApiError::Malformed(_))
+        ));
         assert!(matches!(parse_feed("{}"), Err(ApiError::Malformed(_))));
     }
 
@@ -168,7 +174,11 @@ mod tests {
     fn article_flattens_in_order_with_depth() {
         let a = parse_article(ARTICLE).unwrap();
         assert_eq!(a.post.id, "abc123");
-        let shape: Vec<(&str, u32)> = a.comments.iter().map(|c| (c.id.as_str(), c.depth)).collect();
+        let shape: Vec<(&str, u32)> = a
+            .comments
+            .iter()
+            .map(|c| (c.id.as_str(), c.depth))
+            .collect();
         assert_eq!(shape, vec![("c1", 0), ("c2", 1), ("c3", 2), ("c4", 0)]);
         assert!(a.comments[0].stickied);
         assert!(a.comments[3].locked);
@@ -187,17 +197,37 @@ mod tests {
         // hit serde_json's recursion limit) and flatten them.
         use serde_json::{Map, Value};
         let obj = |pairs: Vec<(&str, Value)>| {
-            Value::Object(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect::<Map<_, _>>())
+            Value::Object(
+                pairs
+                    .into_iter()
+                    .map(|(k, v)| (k.to_owned(), v))
+                    .collect::<Map<_, _>>(),
+            )
         };
         let mut node = obj(vec![
             ("kind", Value::from("t1")),
-            ("data", obj(vec![("id", Value::from("leaf")), ("replies", Value::from(""))])),
+            (
+                "data",
+                obj(vec![
+                    ("id", Value::from("leaf")),
+                    ("replies", Value::from("")),
+                ]),
+            ),
         ]);
         for n in 0..5_000 {
-            let replies = obj(vec![("data", obj(vec![("children", Value::Array(vec![node]))]))]);
+            let replies = obj(vec![(
+                "data",
+                obj(vec![("children", Value::Array(vec![node]))]),
+            )]);
             node = obj(vec![
                 ("kind", Value::from("t1")),
-                ("data", obj(vec![("id", Value::from(format!("n{n}"))), ("replies", replies)])),
+                (
+                    "data",
+                    obj(vec![
+                        ("id", Value::from(format!("n{n}"))),
+                        ("replies", replies),
+                    ]),
+                ),
             ]);
         }
         let top = vec![node];

@@ -60,7 +60,11 @@ pub struct FeedController {
 
 impl FeedController {
     pub fn new(repo: Rc<dyn FeedRepository>) -> Self {
-        Self { repo, cell: StateCell::new(FeedState::default()), queue: Mutex::new(()) }
+        Self {
+            repo,
+            cell: StateCell::new(FeedState::default()),
+            queue: Mutex::new(()),
+        }
     }
 
     pub fn state(&self) -> FeedState {
@@ -98,7 +102,10 @@ impl FeedController {
                 observe(&error);
                 data.error = Some(error.clone());
                 data.loaded = true;
-                self.cell.set(FeedState::Error { data: data.clone(), error });
+                self.cell.set(FeedState::Error {
+                    data: data.clone(),
+                    error,
+                });
             }
         }
         self.cell.set(FeedState::Idle(data));
@@ -121,7 +128,11 @@ impl FeedController {
             return;
         }
         self.cell.set(FeedState::Processing(data.clone()));
-        match self.repo.page(&data.subreddit, data.sort, data.after.as_deref()).await {
+        match self
+            .repo
+            .page(&data.subreddit, data.sort, data.after.as_deref())
+            .await
+        {
             Ok(page) => {
                 data.has_more = page.after.is_some();
                 data.after = page.after;
@@ -134,7 +145,10 @@ impl FeedController {
                 let error = AppError::from(e);
                 observe(&error);
                 data.page_error = Some(error.clone());
-                self.cell.set(FeedState::Error { data: data.clone(), error });
+                self.cell.set(FeedState::Error {
+                    data: data.clone(),
+                    error,
+                });
             }
         }
         self.cell.set(FeedState::Idle(data));
@@ -186,7 +200,10 @@ mod tests {
     }
     impl FakeRepo {
         fn new(script: Vec<Result<FeedPage, ApiError>>) -> Rc<Self> {
-            Rc::new(Self { script: RefCell::new(script.into()), asked: RefCell::new(vec![]) })
+            Rc::new(Self {
+                script: RefCell::new(script.into()),
+                asked: RefCell::new(vec![]),
+            })
         }
     }
     #[async_trait(?Send)]
@@ -199,15 +216,24 @@ mod tests {
         ) -> Result<FeedPage, ApiError> {
             self.asked.borrow_mut().push(after.map(str::to_owned));
             yield_now().await;
-            self.script.borrow_mut().pop_front().expect("script exhausted")
+            self.script
+                .borrow_mut()
+                .pop_front()
+                .expect("script exhausted")
         }
     }
 
     fn post(id: &str) -> Post {
-        Post { id: id.into(), ..Post::default() }
+        Post {
+            id: id.into(),
+            ..Post::default()
+        }
     }
     fn page(ids: &[&str], after: Option<&str>) -> Result<FeedPage, ApiError> {
-        Ok(FeedPage { posts: ids.iter().map(|i| post(i)).collect(), after: after.map(Into::into) })
+        Ok(FeedPage {
+            posts: ids.iter().map(|i| post(i)).collect(),
+            after: after.map(Into::into),
+        })
     }
     fn names(log: &Rc<RefCell<Vec<String>>>) -> Vec<String> {
         log.borrow().clone()
@@ -248,7 +274,10 @@ mod tests {
         block_on(c.load("nosleep", SortMode::New));
         assert_eq!(names(&log), ["processing", "error", "idle"]);
         assert!(matches!(c.state(), FeedState::Idle(_)));
-        assert_eq!(c.state().data().error, Some(AppError::Api(ApiError::NotFound)));
+        assert_eq!(
+            c.state().data().error,
+            Some(AppError::Api(ApiError::NotFound))
+        );
     }
 
     #[test]
@@ -291,7 +320,13 @@ mod tests {
         ]));
         block_on(c.load("nosleep", SortMode::New));
         block_on(c.paginate());
-        let ids: Vec<_> = c.state().data().posts.iter().map(|p| p.id.clone()).collect();
+        let ids: Vec<_> = c
+            .state()
+            .data()
+            .posts
+            .iter()
+            .map(|p| p.id.clone())
+            .collect();
         assert_eq!(ids, ["a", "b", "c"]);
     }
 

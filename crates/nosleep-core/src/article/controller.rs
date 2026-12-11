@@ -46,7 +46,11 @@ pub struct ArticleController {
 
 impl ArticleController {
     pub fn new(repo: Rc<dyn ArticleRepository>) -> Self {
-        Self { repo, cell: StateCell::new(ArticleState::default()), queue: Mutex::new(()) }
+        Self {
+            repo,
+            cell: StateCell::new(ArticleState::default()),
+            queue: Mutex::new(()),
+        }
     }
 
     pub fn state(&self) -> ArticleState {
@@ -60,7 +64,10 @@ impl ArticleController {
     /// Loads one article. Also the retry: call it again with the same id.
     pub async fn load(&self, id: &str) {
         let _turn = self.queue.lock().await;
-        let mut data = ArticleData { id: id.to_owned(), ..ArticleData::default() };
+        let mut data = ArticleData {
+            id: id.to_owned(),
+            ..ArticleData::default()
+        };
         self.cell.set(ArticleState::Processing(data.clone()));
         match self.repo.article(id).await {
             Ok(article) => {
@@ -73,7 +80,10 @@ impl ArticleController {
                 observe(&error);
                 data.error = Some(error.clone());
                 data.loaded = true;
-                self.cell.set(ArticleState::Error { data: data.clone(), error });
+                self.cell.set(ArticleState::Error {
+                    data: data.clone(),
+                    error,
+                });
             }
         }
         self.cell.set(ArticleState::Idle(data));

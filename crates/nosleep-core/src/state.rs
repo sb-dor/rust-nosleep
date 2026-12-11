@@ -16,7 +16,10 @@ pub struct StateCell<S: Clone> {
 
 impl<S: Clone> StateCell<S> {
     pub fn new(initial: S) -> Self {
-        Self { state: RefCell::new(initial), listeners: RefCell::new(Vec::new()) }
+        Self {
+            state: RefCell::new(initial),
+            listeners: RefCell::new(Vec::new()),
+        }
     }
 
     pub fn get(&self) -> S {

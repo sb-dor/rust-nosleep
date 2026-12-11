@@ -18,9 +18,23 @@ pub fn to_safe_html(markdown: &str) -> String {
     let events = Parser::new_ext(markdown, opts).filter_map(|ev| match ev {
         // Raw HTML becomes literal text; the HTML writer escapes it.
         Event::Html(h) | Event::InlineHtml(h) => Some(Event::Text(h)),
-        Event::Start(Tag::Link { link_type, dest_url, title, id }) => {
-            let dest: CowStr = if safe_href(&dest_url) { dest_url } else { CowStr::from("#") };
-            Some(Event::Start(Tag::Link { link_type, dest_url: dest, title, id }))
+        Event::Start(Tag::Link {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) => {
+            let dest: CowStr = if safe_href(&dest_url) {
+                dest_url
+            } else {
+                CowStr::from("#")
+            };
+            Some(Event::Start(Tag::Link {
+                link_type,
+                dest_url: dest,
+                title,
+                id,
+            }))
         }
         // Images: keep only the alt text (the events between Start and End).
         Event::Start(Tag::Image { .. }) => {
@@ -46,10 +60,10 @@ pub fn plain_text(markdown: &str) -> String {
             Event::Text(t) | Event::Code(t) => out.push_str(&t),
             Event::SoftBreak
             | Event::HardBreak
-            | Event::End(TagEnd::Paragraph | TagEnd::Item | TagEnd::Heading(_)) => {
-                if !out.ends_with(' ') {
-                    out.push(' ');
-                }
+            | Event::End(TagEnd::Paragraph | TagEnd::Item | TagEnd::Heading(_))
+                if !out.ends_with(' ') =>
+            {
+                out.push(' ');
             }
             _ => {}
         }
@@ -91,7 +105,12 @@ mod tests {
 
     #[test]
     fn dangerous_link_schemes_are_neutralised() {
-        for md in ["[x](javascript:alert(1))", "[x](JaVaScRiPt:alert(1))", "[x](data:text/html,hi)", "[x](vbscript:x)"] {
+        for md in [
+            "[x](javascript:alert(1))",
+            "[x](JaVaScRiPt:alert(1))",
+            "[x](data:text/html,hi)",
+            "[x](vbscript:x)",
+        ] {
             let h = to_safe_html(md);
             assert!(!h.to_lowercase().contains("javascript:"), "{md} -> {h}");
             assert!(!h.contains("data:"), "{md} -> {h}");
@@ -109,7 +128,10 @@ mod tests {
 
     #[test]
     fn plain_text_strips_formatting() {
-        assert_eq!(plain_text("It was **bad**.\n\n- one\n- two"), "It was bad. one two");
+        assert_eq!(
+            plain_text("It was **bad**.\n\n- one\n- two"),
+            "It was bad. one two"
+        );
         assert_eq!(plain_text("<b>x</b>"), "x");
     }
 
@@ -119,7 +141,10 @@ mod tests {
         assert_eq!(truncate_graphemes("hello world", 5), "hello…");
         // family emoji is ONE grapheme made of 7 code points
         let fam = "👨‍👩‍👧";
-        assert_eq!(truncate_graphemes(&format!("{fam}{fam}{fam}"), 2), format!("{fam}{fam}…"));
+        assert_eq!(
+            truncate_graphemes(&format!("{fam}{fam}{fam}"), 2),
+            format!("{fam}{fam}…")
+        );
         assert_eq!(truncate_graphemes("привет мир", 6), "привет…");
     }
 }

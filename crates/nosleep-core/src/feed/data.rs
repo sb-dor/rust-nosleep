@@ -34,6 +34,8 @@ impl FeedRepository for FeedRepositoryImpl {
         sort: SortMode,
         after: Option<&str>,
     ) -> Result<FeedPage, ApiError> {
-        self.api.fetch_feed(subreddit, sort, after, self.page_size).await
+        self.api
+            .fetch_feed(subreddit, sort, after, self.page_size)
+            .await
     }
 }

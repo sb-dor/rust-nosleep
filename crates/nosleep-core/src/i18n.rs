@@ -149,7 +149,9 @@ fn ru(k: Key) -> &'static str {
         Key::BugDescriptionLabel => "Что произошло?",
         Key::BugTypeLabel => "Тип",
         Key::BugOpen => "Продолжить на GitHub",
-        Key::BugHint => "Откроется заполненный issue на GitHub. Отправляете вы его со своего аккаунта.",
+        Key::BugHint => {
+            "Откроется заполненный issue на GitHub. Отправляете вы его со своего аккаунта."
+        }
         Key::Language => "Язык",
         Key::ErrorTitle => "Что-то пошло не так",
         Key::ErrNetwork => "Нет соединения. Проверьте сеть и повторите.",
@@ -223,7 +225,10 @@ impl Lang {
 
     pub fn more_replies(self, n: u32) -> String {
         match self {
-            Lang::En => format!("{n} more {} on Reddit", if n == 1 { "reply" } else { "replies" }),
+            Lang::En => format!(
+                "{n} more {} on Reddit",
+                if n == 1 { "reply" } else { "replies" }
+            ),
             Lang::Ru => format!(
                 "ещё {n} {} на Reddit",
                 plural_ru(n, "ответ", "ответа", "ответов")

@@ -109,7 +109,14 @@ mod tests {
 
     #[test]
     fn feed_url_has_cursor_and_raw_json() {
-        let u = feed_url("https://x.test", "nosleep", SortMode::Top, Some("t3_abc"), 10).unwrap();
+        let u = feed_url(
+            "https://x.test",
+            "nosleep",
+            SortMode::Top,
+            Some("t3_abc"),
+            10,
+        )
+        .unwrap();
         assert_eq!(
             u.as_str(),
             "https://x.test/r/nosleep/top.json?limit=10&raw_json=1&after=t3_abc"
@@ -125,6 +132,9 @@ mod tests {
                 "{bad:?}"
             );
         }
-        assert_eq!(article_url("https://x.test", "a/b"), Err(ApiError::NotFound));
+        assert_eq!(
+            article_url("https://x.test", "a/b"),
+            Err(ApiError::NotFound)
+        );
     }
 }

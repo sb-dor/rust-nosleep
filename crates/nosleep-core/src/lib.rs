@@ -17,4 +17,4 @@ pub mod search;
 pub mod state;
 pub mod time_ago;
 
-pub use error::{AppError, ApiError};
+pub use error::{ApiError, AppError};

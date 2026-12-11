@@ -1,0 +1,62 @@
+//! Errors. A repository returns `Result<_, ApiError>`; a controller turns that into
+//! `AppError` and keeps it in its `Error` state. Wire types (`reqwest::Error`,
+//! `serde_json::Error`) never leave this module.
+
+use thiserror::Error;
+
+/// Everything that can go wrong while talking to Reddit.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ApiError {
+    /// No connection, DNS failure, timeout, CORS block.
+    #[error("network error: {0}")]
+    Network(String),
+    /// Reddit answered 429.
+    #[error("rate limited by Reddit")]
+    RateLimited,
+    /// 404 / 403 / 410: subreddit or post does not exist or is private/removed.
+    #[error("not found")]
+    NotFound,
+    /// Any other non-success status.
+    #[error("server answered with status {0}")]
+    Status(u16),
+    /// The body was not what we expected.
+    #[error("unexpected response: {0}")]
+    Malformed(String),
+}
+
+/// Error kept in controller states. One enum so a view can map it to text exhaustively.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum AppError {
+    #[error(transparent)]
+    Api(#[from] ApiError),
+}
+
+impl AppError {
+    /// Expected failures (the network, 404, 429) are only logged; everything else is
+    /// also a candidate for a crash reporter. One place decides, as the rules ask.
+    pub fn is_expected(&self) -> bool {
+        match self {
+            AppError::Api(e) => match e {
+                ApiError::Network(_) | ApiError::RateLimited | ApiError::NotFound => true,
+                // 5xx are the server's problem, but a 4xx we did not foresee is ours.
+                ApiError::Status(code) => *code >= 500,
+                ApiError::Malformed(_) => false,
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expected_errors() {
+        assert!(AppError::from(ApiError::Network("x".into())).is_expected());
+        assert!(AppError::from(ApiError::RateLimited).is_expected());
+        assert!(AppError::from(ApiError::NotFound).is_expected());
+        assert!(AppError::from(ApiError::Status(503)).is_expected());
+        assert!(!AppError::from(ApiError::Status(400)).is_expected());
+        assert!(!AppError::from(ApiError::Malformed("x".into())).is_expected());
+    }
+}

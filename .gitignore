@@ -1,0 +1,7 @@
+/target
+/dist
+**/target
+.DS_Store
+.env
+*.keystore
+key.properties

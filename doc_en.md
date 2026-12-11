@@ -376,3 +376,115 @@ Besides tests: `cargo clippy -- -D warnings` (a linter with zero complaints), `c
 6. Decide whether crash reporting is needed.
 
 Detailed plan and the reasoning behind the technology choices: [docs/PLAN.md](docs/PLAN.md). FAgent rule digests with Rust equivalents: [docs/research/](docs/research/).
+
+---
+
+## Appendix A. Mini-course: Rust for a Flutter developer
+
+Section 10 above gives a short list. Here is the same in more depth: "what it is in Flutter" and "where it is in our project".
+
+### A.1. Who is who (glossary)
+
+| Rust | Flutter/Dart analogue | Example in the project |
+|---|---|---|
+| **crate** | package | `nosleep-core`, `nosleep-ui`, `nosleep` |
+| **workspace** | a monorepo of several packages | the root `Cargo.toml` |
+| **Cargo** | `flutter pub` + `dart` + build in one | `cargo test`, `cargo build` |
+| `Cargo.toml` | `pubspec.yaml` | in the root and in every crate |
+| `Cargo.lock` | `pubspec.lock` | in the root, committed to git |
+| crates.io | pub.dev | where `serde`, `reqwest` come from |
+| **module** (`mod`) | a file/library inside a package | `feed/controller.rs` |
+| `pub` | no leading `_` (public) | `pub fn load` |
+| **trait** | `abstract class` / interface | `RedditApi`, `FeedRepository` |
+| `impl Trait for Type` | `class Type implements Trait` | `impl RedditApi for HttpRedditApi` |
+| **struct** | a class with fields (no inheritance) | `Post`, `FeedData` |
+| **enum** with data | `sealed class` + subclasses (`freezed`) | `FeedState`, `ApiError` |
+| `match` | `switch` that checks every variant | `lang.error_text` |
+| `Option<T>` | `T?` | `after: Option<String>` |
+| `Result<T, E>` | a value or `throw` in one type | every repository method |
+| `Vec<T>` | `List<T>` | `posts: Vec<Post>` |
+| `String` / `&str` | `String` (owning / a "view" of someone else's) | `&str` parameters |
+| `#[derive(...)]` | `freezed`/`equatable` without generated files | `#[derive(Clone, PartialEq)]` |
+| `Rc<T>` | a shared reference (in Dart everything is by reference already) | `Rc<FeedController>` |
+| `RefCell<T>` | a mutable field behind a "gate" | inside `StateCell` |
+| `Signal<T>` (Dioxus) | `ValueNotifier<T>` + redraw | `use_signal` |
+| `#[component] fn` | `StatelessWidget` / `build` | `PostCard`, `FeedPane` |
+| `rsx! { ... }` | the widget tree in `build` | everywhere in `nosleep-ui` |
+| `use_context` | `InheritedWidget` / `Provider.of` | `use_context::<Dependencies>()` |
+| `spawn(async { ... })` | start a `Future` without waiting | loading from event handlers |
+
+### A.2. How the project is organised differently
+
+**A file is a module.** In Flutter you import a file. In Rust a file becomes part of the module tree, and `lib.rs` lists it with `pub mod feed;`. If you do not declare the `mod`, the file does not exist for the compiler even if it sits next to the others. That is why `lib.rs` of `nosleep-core` lists every module: it is the crate's "table of contents".
+
+**A folder with `mod.rs`.** A `feed/` folder containing `mod.rs` is one module `feed` with sub-files `controller.rs` and `data.rs`. `mod.rs` decides what to expose (`pub use`). `feed/` and `article/` are built this way.
+
+**No path imports.** Instead of `import 'package:...'` you write `use nosleep_core::feed::FeedController;`. `crate::` means "from the root of this crate", `super::` means "from the parent module".
+
+### A.3. Tests: inside the file
+
+In Dart tests live in `test/`. In Rust unit tests are written **at the end of the same file**:
+
+```rust
+#[cfg(test)]
+mod tests {
+    use super::*;     // pull in everything above, even private items
+
+    #[test]
+    fn short_input_means_default() {
+        assert_eq!(effective_subreddit("ab"), "nosleep");
+    }
+}
+```
+
+- `#[cfg(test)]`: the block is compiled only for `cargo test` and never ends up in the shipped app;
+- `#[test]`: this function is a test; it fails if it panics (a failed `assert_eq!`);
+- the upside: the test sits next to the code where you can see it, and it can check private functions.
+
+The second kind: a `tests/` folder next to `src/`. Those are integration tests and see only what is public. Ours holds only JSON samples (`tests/fixtures/`) that the tests in `src/` read.
+
+Run: `cargo test --workspace` (all crates) or `cargo test -p nosleep-core feed` (only tests whose name contains `feed`).
+
+### A.4. Async
+
+`async fn` and `await` work as in Dart, with two differences:
+
+1. **Laziness.** Calling an `async fn` starts nothing; it returns a "future" (a `Future` analogue) that somebody must run. Either you `.await` it inside another `async fn`, or you hand it to `spawn(...)` (what the click handlers in `nosleep-ui` do).
+2. **You need an "executor"** (runtime). Dart has one built in; Rust makes you pick. Ours is Dioxus (in the browser) and `tokio` (on desktop). The core has no executor at all: it only describes actions, which is why it also builds for the browser.
+
+In the core's tests `futures::executor::block_on(...)` plays the executor: "run this future right here and wait".
+
+### A.5. Ownership: the one genuinely new thing
+
+In Dart one object can be held in ten places at once. In Rust a value has **one owner**; to give someone else access you must:
+
+- **lend it**: `&value` (read) or `&mut value` (change). While it is lent, strict rules apply and the compiler checks them;
+- **hand it over (`move`)**: the value goes away and you no longer have it;
+- **copy it (`.clone()`)**: make a duplicate;
+- **share ownership (`Rc`)**: several owners, the value lives while at least one remains. That is why the code is full of `.clone()` on `Rc` and `Signal`: it is a cheap "one more reference", not a copy of the data.
+
+When the compiler complains about a "borrowed value" or "moved value" it is almost always this. Rust's messages are detailed and usually suggest the fix.
+
+### A.6. How to read the project: an order for a beginner
+
+1. `crates/nosleep-core/src/models.rs`: what data we have at all (like model classes).
+2. `error.rs`: what can go wrong.
+3. `reddit/mod.rs` (the trait) and `reddit/demo.rs`: what an "interface" is, and the simplest implementation.
+4. `feed/controller.rs`: the heart of the project. Read it top to bottom; the tests at the bottom show how the controller behaves.
+5. `search.rs`, `bug_report.rs`: small self-contained modules with tests.
+6. `crates/nosleep-ui/src/app.rs`, then `feed_pane.rs`: how controller state reaches the screen.
+7. `apps/nosleep/src/main.rs`: how everything is wired together.
+
+### A.7. Cargo commands you will use
+
+| Command | What it does | In Flutter |
+|---|---|---|
+| `cargo build` | build | `flutter build` |
+| `cargo run` | build and run (for non-UI programs) | `dart run` |
+| `cargo test` | run tests | `flutter test` |
+| `cargo fmt` | format code | `dart format` |
+| `cargo clippy` | linter | `flutter analyze` |
+| `cargo check` | verify it compiles without building (fast) | no equivalent |
+| `cargo add name` | add a dependency | `flutter pub add` |
+| `cargo update` | update versions in `Cargo.lock` | `flutter pub upgrade` |
+| `dx serve` | Dioxus dev server with hot reload | `flutter run` |

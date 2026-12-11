@@ -1,6 +1,6 @@
 //! "5h ago" style relative time. `now` is injected (see `Clock`), so it is testable.
 
-use crate::i18n::Lang;
+use crate::i18n::{Key, Lang, TimeUnit};
 
 /// Time source. The UI crate may supply a platform clock; tests supply a fixed one.
 pub trait Clock {
@@ -15,6 +15,7 @@ impl Clock for SystemClock {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs() as i64)
+            // A clock set before 1970: treat as the epoch. It only affects "N ago" text.
             .unwrap_or(0)
     }
 }
@@ -22,43 +23,14 @@ impl Clock for SystemClock {
 pub fn time_ago(lang: Lang, now: i64, then: i64) -> String {
     let secs = (now - then).max(0);
     let (n, unit) = match secs {
-        0..=59 => return lang.just_now().to_owned(),
-        60..=3_599 => (secs / 60, Unit::Min),
-        3_600..=86_399 => (secs / 3_600, Unit::Hour),
-        86_400..=2_591_999 => (secs / 86_400, Unit::Day),
-        2_592_000..=31_103_999 => (secs / 2_592_000, Unit::Month),
-        _ => (secs / 31_104_000, Unit::Year),
+        0..=59 => return lang.t(Key::JustNow).to_owned(),
+        60..=3_599 => (secs / 60, TimeUnit::Min),
+        3_600..=86_399 => (secs / 3_600, TimeUnit::Hour),
+        86_400..=2_591_999 => (secs / 86_400, TimeUnit::Day),
+        2_592_000..=31_103_999 => (secs / 2_592_000, TimeUnit::Month),
+        _ => (secs / 31_104_000, TimeUnit::Year),
     };
-    match lang {
-        Lang::En => format!(
-            "{n}{} ago",
-            match unit {
-                Unit::Min => "m",
-                Unit::Hour => "h",
-                Unit::Day => "d",
-                Unit::Month => "mo",
-                Unit::Year => "y",
-            }
-        ),
-        Lang::Ru => format!(
-            "{n} {} назад",
-            match unit {
-                Unit::Min => "мин",
-                Unit::Hour => "ч",
-                Unit::Day => "дн",
-                Unit::Month => "мес",
-                Unit::Year => "г",
-            }
-        ),
-    }
-}
-
-enum Unit {
-    Min,
-    Hour,
-    Day,
-    Month,
-    Year,
+    lang.time_ago_text(n, unit)
 }
 
 #[cfg(test)]

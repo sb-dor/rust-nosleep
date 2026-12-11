@@ -147,7 +147,7 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app()).await.unwrap() });
-        HttpRedditApi::new(format!("http://{addr}"))
+        HttpRedditApi::new(format!("http://{addr}")).unwrap()
     }
 
     #[tokio::test]
@@ -213,7 +213,7 @@ mod tests {
 
     #[tokio::test]
     async fn dead_server_is_a_network_error() {
-        let api = HttpRedditApi::new("http://127.0.0.1:1");
+        let api = HttpRedditApi::new("http://127.0.0.1:1").unwrap();
         assert!(matches!(
             api.fetch_feed("nosleep", SortMode::New, None, 10)
                 .await

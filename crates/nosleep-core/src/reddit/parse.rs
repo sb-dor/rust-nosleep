@@ -3,7 +3,7 @@
 //! The comment tree is flattened with an explicit stack, never recursion: a deep thread
 //! must not be able to overflow the stack (in Rust that aborts the process).
 
-use crate::error::ApiError;
+use crate::error::{describe, ApiError};
 use crate::models::{Article, Comment, FeedPage, Post};
 use serde_json::Value;
 
@@ -23,14 +23,28 @@ fn b(v: &Value, key: &str) -> bool {
     v.get(key).and_then(Value::as_bool).unwrap_or(false)
 }
 
+/// A permalink is a path on reddit.com. Anything else (`@evil.tld/x`, `//evil.tld`,
+/// a full URL) would let the JSON steer the "Open on Reddit" link to another host.
+fn safe_permalink(permalink: String, id: &str) -> String {
+    let ok = permalink.starts_with('/')
+        && !permalink.starts_with("//")
+        && !permalink.contains(['@', '\\', '\n', '\r']);
+    if ok {
+        permalink
+    } else {
+        format!("/comments/{id}")
+    }
+}
+
 fn post_from(data: &Value) -> Post {
+    let id = s(data, "id");
     Post {
-        id: s(data, "id"),
+        permalink: safe_permalink(s(data, "permalink"), &id),
+        id,
         title: s(data, "title"),
         author: s(data, "author"),
         selftext: s(data, "selftext"),
         subreddit: s(data, "subreddit"),
-        permalink: s(data, "permalink"),
         score: i(data, "score"),
         num_comments: i(data, "num_comments").max(0) as u32,
         created_utc: i(data, "created_utc"),
@@ -50,7 +64,7 @@ fn listing_children(listing: &Value) -> Result<&Vec<Value>, ApiError> {
 
 /// Parses `GET /r/{sub}/{sort}.json`.
 pub fn parse_feed(json: &str) -> Result<FeedPage, ApiError> {
-    let root: Value = serde_json::from_str(json).map_err(|e| ApiError::Malformed(e.to_string()))?;
+    let root: Value = serde_json::from_str(json).map_err(|e| ApiError::Malformed(describe(&e)))?;
     let children = listing_children(&root)?;
     let posts = children
         .iter()
@@ -70,7 +84,7 @@ pub fn parse_feed(json: &str) -> Result<FeedPage, ApiError> {
 
 /// Parses `GET /comments/{id}.json` (an array of two listings: the post, the comments).
 pub fn parse_article(json: &str) -> Result<Article, ApiError> {
-    let root: Value = serde_json::from_str(json).map_err(|e| ApiError::Malformed(e.to_string()))?;
+    let root: Value = serde_json::from_str(json).map_err(|e| ApiError::Malformed(describe(&e)))?;
     let parts = root
         .as_array()
         .filter(|a| a.len() >= 2)
@@ -105,6 +119,10 @@ pub fn flatten_comments(top: &[Value]) -> (Vec<Comment>, u32) {
                 let Some(data) = node.get("data") else {
                     continue;
                 };
+                // Without an id the row has no stable key; skip it like an id-less post.
+                if s(data, "id").is_empty() {
+                    continue;
+                }
                 out.push(Comment {
                     id: s(data, "id"),
                     author: s(data, "author"),
@@ -236,5 +254,38 @@ mod tests {
         assert_eq!(flat.last().unwrap().depth, 5_000);
         // Dropping a 5_000-deep Value would recurse, so leak it on purpose in this test.
         std::mem::forget(top);
+    }
+
+    #[test]
+    fn foreign_permalinks_are_replaced() {
+        for bad in [
+            "@evil.tld/x",
+            "//evil.tld/x",
+            "https://evil.tld/x",
+            "/a\\b",
+            "",
+        ] {
+            let json = format!(
+                r#"{{"data":{{"children":[{{"kind":"t3","data":{{"id":"abc","permalink":{bad:?}}}}}]}}}}"#
+            );
+            let page = parse_feed(&json).unwrap();
+            assert_eq!(page.posts[0].permalink, "/comments/abc", "{bad}");
+        }
+        let ok = r#"{"data":{"children":[{"kind":"t3","data":{"id":"abc","permalink":"/r/nosleep/comments/abc/x/"}}]}}"#;
+        assert_eq!(
+            parse_feed(ok).unwrap().posts[0].permalink,
+            "/r/nosleep/comments/abc/x/"
+        );
+    }
+
+    #[test]
+    fn comments_without_id_are_skipped() {
+        let nodes: Vec<Value> = serde_json::from_str(
+            r#"[{"kind":"t1","data":{"body":"no id"}},{"kind":"t1","data":{"id":"c1","body":"ok"}}]"#,
+        )
+        .unwrap();
+        let (flat, _) = flatten_comments(&nodes);
+        assert_eq!(flat.len(), 1);
+        assert_eq!(flat[0].id, "c1");
     }
 }

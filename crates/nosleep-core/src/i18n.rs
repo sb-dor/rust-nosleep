@@ -37,17 +37,22 @@ impl Lang {
             Lang::En
         }
     }
-    pub fn just_now(self) -> &'static str {
-        match self {
-            Lang::En => "just now",
-            Lang::Ru => "только что",
-        }
-    }
+}
+
+/// Unit for [`Lang::time_ago_text`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimeUnit {
+    Min,
+    Hour,
+    Day,
+    Month,
+    Year,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {
     AppTitle,
+    JustNow,
     SearchHint,
     Loading,
     NoStories,
@@ -79,6 +84,7 @@ pub enum Key {
     ErrTitleTooShort,
     ErrTitleTooLong,
     ErrDescriptionEmpty,
+    ErrBugRepoInvalid,
 }
 
 impl Lang {
@@ -93,6 +99,7 @@ impl Lang {
 fn en(k: Key) -> &'static str {
     match k {
         Key::AppTitle => "NoSleep",
+        Key::JustNow => "just now",
         Key::SearchHint => "Search a subreddit (3+ letters)",
         Key::Loading => "Loading…",
         Key::NoStories => "No Stories Found",
@@ -124,12 +131,14 @@ fn en(k: Key) -> &'static str {
         Key::ErrTitleTooShort => "Title is too short.",
         Key::ErrTitleTooLong => "Title is too long.",
         Key::ErrDescriptionEmpty => "Describe the problem.",
+        Key::ErrBugRepoInvalid => "Bug reports are not set up in this build.",
     }
 }
 
 fn ru(k: Key) -> &'static str {
     match k {
         Key::AppTitle => "NoSleep",
+        Key::JustNow => "только что",
         Key::SearchHint => "Поиск сабреддита (от 3 букв)",
         Key::Loading => "Загрузка…",
         Key::NoStories => "Историй не найдено",
@@ -163,6 +172,7 @@ fn ru(k: Key) -> &'static str {
         Key::ErrTitleTooShort => "Слишком короткий заголовок.",
         Key::ErrTitleTooLong => "Слишком длинный заголовок.",
         Key::ErrDescriptionEmpty => "Опишите проблему.",
+        Key::ErrBugRepoInvalid => "В этой сборке отправка ошибок не настроена.",
     }
 }
 
@@ -210,7 +220,34 @@ impl Lang {
             BugReportError::TitleTooShort => Key::ErrTitleTooShort,
             BugReportError::TitleTooLong => Key::ErrTitleTooLong,
             BugReportError::DescriptionEmpty => Key::ErrDescriptionEmpty,
+            BugReportError::RepoInvalid => Key::ErrBugRepoInvalid,
         })
+    }
+
+    /// "5m ago" / "5 мин назад". The unit words live here, with the other strings.
+    pub fn time_ago_text(self, n: i64, unit: TimeUnit) -> String {
+        match self {
+            Lang::En => format!(
+                "{n}{} ago",
+                match unit {
+                    TimeUnit::Min => "m",
+                    TimeUnit::Hour => "h",
+                    TimeUnit::Day => "d",
+                    TimeUnit::Month => "mo",
+                    TimeUnit::Year => "y",
+                }
+            ),
+            Lang::Ru => format!(
+                "{n} {} назад",
+                match unit {
+                    TimeUnit::Min => "мин",
+                    TimeUnit::Hour => "ч",
+                    TimeUnit::Day => "дн",
+                    TimeUnit::Month => "мес",
+                    TimeUnit::Year => "г",
+                }
+            ),
+        }
     }
 
     pub fn comments_count(self, n: u32) -> String {

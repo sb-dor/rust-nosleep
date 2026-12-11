@@ -4,6 +4,19 @@
 
 use thiserror::Error;
 
+/// Joins an error with its `source()` chain ("a: b: c"). The wire error types stay out
+/// of `ApiError` (it must be `Clone + Eq`), but their cause is not thrown away.
+pub fn describe(e: &(dyn std::error::Error + 'static)) -> String {
+    let mut out = e.to_string();
+    let mut cur = e.source();
+    while let Some(c) = cur {
+        out.push_str(": ");
+        out.push_str(&c.to_string());
+        cur = c.source();
+    }
+    out
+}
+
 /// Everything that can go wrong while talking to Reddit.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ApiError {

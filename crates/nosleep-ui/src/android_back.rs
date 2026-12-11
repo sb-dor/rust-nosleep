@@ -60,6 +60,7 @@ pub fn use_android_back(detail_open: bool) {
             }
             let mut ev = eval("window.__nsIgnorePop++; history.back(); dioxus.send('ok');");
             spawn(async move {
+                // Only waiting for the script to finish; its answer ("ok") carries no data.
                 let _ = ev.recv::<String>().await;
             });
         }

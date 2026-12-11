@@ -1,7 +1,7 @@
 //! `RedditApi` over HTTP (reqwest). Works natively and in the browser (wasm).
 
 use super::{parse, RedditApi};
-use crate::error::ApiError;
+use crate::error::{describe, ApiError};
 use crate::models::{Article, FeedPage, SortMode};
 use async_trait::async_trait;
 
@@ -15,17 +15,19 @@ pub struct HttpRedditApi {
 impl HttpRedditApi {
     /// `base_url` has no trailing slash. In the browser Reddit blocks cross-origin
     /// reads, so a web build points this at its own proxy (see docs).
-    pub fn new(base_url: impl Into<String>) -> Self {
+    pub fn new(base_url: impl Into<String>) -> Result<Self, ApiError> {
         let builder = reqwest::Client::builder();
         // Browsers forbid setting User-Agent; native clients must identify themselves.
         #[cfg(not(target_arch = "wasm32"))]
         let builder = builder
             .user_agent("nosleep-reader/0.1 (open-source reader)")
             .timeout(std::time::Duration::from_secs(20));
-        Self {
-            client: builder.build().expect("reqwest client builds"),
+        Ok(Self {
+            client: builder
+                .build()
+                .map_err(|e| ApiError::Network(describe(&e)))?,
             base_url: base_url.into().trim_end_matches('/').to_owned(),
-        }
+        })
     }
 
     async fn get_text(&self, url: url::Url) -> Result<String, ApiError> {
@@ -34,12 +36,12 @@ impl HttpRedditApi {
             .get(url)
             .send()
             .await
-            .map_err(|e| ApiError::Network(e.to_string()))?;
+            .map_err(|e| ApiError::Network(describe(&e)))?;
         match resp.status().as_u16() {
             200..=299 => resp
                 .text()
                 .await
-                .map_err(|e| ApiError::Network(e.to_string())),
+                .map_err(|e| ApiError::Network(describe(&e))),
             429 => Err(ApiError::RateLimited),
             403 | 404 | 410 => Err(ApiError::NotFound),
             other => Err(ApiError::Status(other)),

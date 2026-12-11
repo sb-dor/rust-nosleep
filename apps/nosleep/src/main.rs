@@ -27,9 +27,12 @@ fn build_dependencies() -> Dependencies {
     let api: Rc<dyn RedditApi> = if option_env!("NOSLEEP_DEMO").is_some() {
         Rc::new(DemoRedditApi)
     } else {
-        Rc::new(HttpRedditApi::new(
-            option_env!("NOSLEEP_API_BASE").unwrap_or(DEFAULT_BASE_URL),
-        ))
+        // Composition root: if the HTTP client cannot even be built there is nothing to
+        // show, so failing fast here (with the cause) is the honest option.
+        Rc::new(
+            HttpRedditApi::new(option_env!("NOSLEEP_API_BASE").unwrap_or(DEFAULT_BASE_URL))
+                .unwrap_or_else(|e| panic!("cannot start the HTTP client: {e}")),
+        )
     };
     Dependencies::new(
         api,

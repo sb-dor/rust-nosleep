@@ -41,6 +41,8 @@ pub enum BugReportError {
     TitleTooShort,
     TitleTooLong,
     DescriptionEmpty,
+    /// The configured `owner/name` does not make a valid URL (a build-time mistake).
+    RepoInvalid,
 }
 
 pub const TITLE_MIN: usize = 5;
@@ -75,7 +77,7 @@ pub fn issue_url(
     }
     let body = format!("{}\n\n---\n{app_info}", d.description.trim());
     let mut url = url::Url::parse(&format!("https://github.com/{repo}/issues/new"))
-        .expect("static url parses");
+        .map_err(|_| vec![BugReportError::RepoInvalid])?;
     url.query_pairs_mut()
         .append_pair("title", d.title.trim())
         .append_pair("body", &body)

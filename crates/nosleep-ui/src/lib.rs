@@ -18,10 +18,12 @@ static BUILDER: OnceLock<fn() -> Dependencies> = OnceLock::new();
 
 /// Starts the app. `build` creates the dependencies once, on the UI thread.
 pub fn run(build: fn() -> Dependencies) {
-    BUILDER.set(build).ok();
+    // `set` fails only if `run` is called twice; the first builder stays, which is fine.
+    let _ = BUILDER.set(build);
     dioxus::launch(app::App);
 }
 
 pub(crate) fn build_dependencies() -> Dependencies {
+    // Invariant: `run` stores the builder before `dioxus::launch` can render anything.
     (BUILDER.get().expect("run() sets the builder"))()
 }

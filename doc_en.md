@@ -18,7 +18,7 @@ A reader for Reddit stories (the default subreddit is `r/nosleep`). It is a Rust
 - English and Russian (toggle in the header);
 - three layouts: phone (under 600 px), tablet (600–1023, two-column cards), desktop (1024+, 350 px feed on the left, article on the right).
 
-One codebase builds for web, desktop, Android and iOS. Right now **the web build was exercised in a browser and the desktop build compiles**; Android and iOS have not been built (see section 12).
+One codebase builds for web, desktop, Android and iOS. Right now **the web build was exercised in a browser; the desktop window builds and starts without panics but its appearance was not inspected**; Android and iOS have not been built (see section 12).
 
 ---
 
@@ -347,7 +347,7 @@ Besides tests: `cargo clippy -- -D warnings` (a linter with zero complaints), `c
 1. **Real Reddit was not tested.** The development environment could not reach `reddit.com`. The code follows Reddit's response format and parsing is verified against samples, but unauthenticated access (Reddit may have restricted it by 2026) must be checked on your machine: `just desktop`. If Reddit requires a login, OAuth or your own server will be needed.
 2. **The web build needs a proxy** (see section 2). There is no proxy in this repository yet.
 3. **Android and iOS were not built.** They need the Android SDK/NDK and Xcode plus checking on a device. The code is shared, but behaviour in a WebView (especially scrolling long lists and font scaling) has to be looked at by hand. Command: `dx serve --platform android --no-default-features --features mobile` (needs an emulator).
-4. **Desktop only compiles** (`cargo check --features desktop`); the window was not launched because this environment has no screen.
+4. **Desktop was launched but not inspected visually.** The window built (`dx serve --platform desktop`, demo mode) and the process ran for a minute with no panics; I did not look at its appearance, only at the browser build.
 5. **Dioxus 0.7 (pre-1.0):** the API may change; versions are pinned in `Cargo.lock`.
 6. **No list virtualization:** the feed and comments are drawn in full. Fine for hundreds of comments, but thousands need virtualization.
 7. **The language choice is not saved** between runs and not detected from the system (`Lang::from_tag` is ready, wiring it up remains).

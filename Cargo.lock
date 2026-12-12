@@ -3421,6 +3421,7 @@ dependencies = [
  "gloo-timers",
  "nosleep-core",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

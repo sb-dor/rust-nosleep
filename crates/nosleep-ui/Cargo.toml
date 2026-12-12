@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 nosleep-core = { path = "../nosleep-core" }
 dioxus = { version = "0.7", features = ["router"] }
+tracing.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 gloo-timers = { version = "0.3", features = ["futures"] }

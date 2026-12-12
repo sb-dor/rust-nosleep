@@ -1,7 +1,7 @@
 use super::data::ArticleRepository;
 use crate::error::AppError;
 use crate::models::Article;
-use crate::state::{observe, StateCell};
+use crate::state::{handle, StateCell};
 use futures::lock::Mutex;
 use std::rc::Rc;
 
@@ -69,15 +69,13 @@ impl ArticleController {
             ..ArticleData::default()
         };
         self.cell.set(ArticleState::Processing(data.clone()));
-        match self.repo.article(id).await {
+        match handle(self.repo.article(id)).await {
             Ok(article) => {
                 data.article = Some(article);
                 data.loaded = true;
                 self.cell.set(ArticleState::Successful(data.clone()));
             }
-            Err(e) => {
-                let error = AppError::from(e);
-                observe(&error);
+            Err(error) => {
                 data.error = Some(error.clone());
                 data.loaded = true;
                 self.cell.set(ArticleState::Error {

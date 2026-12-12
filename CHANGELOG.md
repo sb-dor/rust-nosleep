@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions follow SemVer.
 - Markdown links open in a new tab with `rel="noopener noreferrer"`.
 
 ### Changed
+- One `handle` funnel for failed actions (observer first, then the `Error` state, then `Idle`); a panic hook writes unhandled panics to the log.
 - `HttpRedditApi::new` returns a `Result` instead of panicking.
 - Error messages keep the whole cause chain.
 - Relative-time strings moved into the i18n module.

@@ -1,7 +1,7 @@
 use super::data::FeedRepository;
 use crate::error::AppError;
 use crate::models::{Post, SortMode};
-use crate::state::{observe, StateCell};
+use crate::state::{handle, StateCell};
 use futures::lock::Mutex;
 use std::rc::Rc;
 
@@ -89,7 +89,7 @@ impl FeedController {
             ..FeedData::default()
         };
         self.cell.set(FeedState::Processing(data.clone()));
-        match self.repo.page(subreddit, sort, None).await {
+        match handle(self.repo.page(subreddit, sort, None)).await {
             Ok(page) => {
                 data.has_more = page.after.is_some();
                 data.after = page.after;
@@ -97,9 +97,7 @@ impl FeedController {
                 data.loaded = true;
                 self.cell.set(FeedState::Successful(data.clone()));
             }
-            Err(e) => {
-                let error = AppError::from(e);
-                observe(&error);
+            Err(error) => {
                 data.error = Some(error.clone());
                 data.loaded = true;
                 self.cell.set(FeedState::Error {
@@ -128,10 +126,11 @@ impl FeedController {
             return;
         }
         self.cell.set(FeedState::Processing(data.clone()));
-        match self
-            .repo
-            .page(&data.subreddit, data.sort, data.after.as_deref())
-            .await
+        match handle(
+            self.repo
+                .page(&data.subreddit, data.sort, data.after.as_deref()),
+        )
+        .await
         {
             Ok(page) => {
                 data.has_more = page.after.is_some();
@@ -140,10 +139,8 @@ impl FeedController {
                 data.page_error = None;
                 self.cell.set(FeedState::Successful(data.clone()));
             }
-            Err(e) => {
+            Err(error) => {
                 // The list and the cursor stay as they were; only the error is added.
-                let error = AppError::from(e);
-                observe(&error);
                 data.page_error = Some(error.clone());
                 self.cell.set(FeedState::Error {
                     data: data.clone(),

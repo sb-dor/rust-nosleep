@@ -1,7 +1,7 @@
 //! `RedditApi` over HTTP (reqwest). Works natively and in the browser (wasm).
 
 use super::{parse, RedditApi};
-use crate::error::{describe, ApiError};
+use crate::error::{describe, ApiError, NetworkFailure};
 use crate::models::{Article, FeedPage, SortMode};
 use async_trait::async_trait;
 
@@ -23,29 +23,39 @@ impl HttpRedditApi {
             .user_agent("nosleep-reader/0.1 (open-source reader)")
             .timeout(std::time::Duration::from_secs(20));
         Ok(Self {
-            client: builder
-                .build()
-                .map_err(|e| ApiError::Network(describe(&e)))?,
+            client: builder.build().map_err(network_error)?,
             base_url: base_url.into().trim_end_matches('/').to_owned(),
         })
     }
 
     async fn get_text(&self, url: url::Url) -> Result<String, ApiError> {
-        let resp = self
-            .client
-            .get(url)
-            .send()
-            .await
-            .map_err(|e| ApiError::Network(describe(&e)))?;
+        let resp = self.client.get(url).send().await.map_err(network_error)?;
         match resp.status().as_u16() {
-            200..=299 => resp
-                .text()
-                .await
-                .map_err(|e| ApiError::Network(describe(&e))),
+            200..=299 => resp.text().await.map_err(network_error),
             429 => Err(ApiError::RateLimited),
             403 | 404 | 410 => Err(ApiError::NotFound),
             other => Err(ApiError::Status(other)),
         }
+    }
+}
+
+/// Turns a transport failure into a typed `ApiError`, keeping the cause chain for the log.
+fn network_error(e: reqwest::Error) -> ApiError {
+    #[cfg(not(target_arch = "wasm32"))]
+    let connect = e.is_connect();
+    // The browser's `fetch` does not say why it failed.
+    #[cfg(target_arch = "wasm32")]
+    let connect = false;
+    let kind = if e.is_timeout() {
+        NetworkFailure::Timeout
+    } else if connect {
+        NetworkFailure::Connect
+    } else {
+        NetworkFailure::Other
+    };
+    ApiError::Network {
+        kind,
+        detail: describe(&e),
     }
 }
 

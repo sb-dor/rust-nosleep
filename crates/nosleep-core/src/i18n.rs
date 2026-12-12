@@ -4,7 +4,7 @@
 //! route stays open if the string count grows (see docs).
 
 use crate::bug_report::{BugLabel, BugReportError};
-use crate::error::{ApiError, AppError};
+use crate::error::{ApiError, AppError, NetworkFailure};
 use crate::models::SortMode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -76,6 +76,8 @@ pub enum Key {
     Language,
     ErrorTitle,
     ErrNetwork,
+    ErrTimeout,
+    ErrConnect,
     ErrNotFound,
     ErrRateLimited,
     ErrServer,
@@ -122,7 +124,9 @@ fn en(k: Key) -> &'static str {
         Key::BugHint => "Opens a pre-filled GitHub issue. You send it from your own account.",
         Key::Language => "Language",
         Key::ErrorTitle => "Something went wrong",
-        Key::ErrNetwork => "No connection. Check your network and try again.",
+        Key::ErrNetwork => "Network error. Check your connection and try again.",
+        Key::ErrTimeout => "The server took too long to answer. Try again.",
+        Key::ErrConnect => "Cannot reach the server. Check that you are online.",
         Key::ErrNotFound => "Nothing here: the subreddit or post does not exist or is private.",
         Key::ErrRateLimited => "Reddit asked us to slow down. Try again in a minute.",
         Key::ErrServer => "Reddit is having trouble. Try again later.",
@@ -163,7 +167,9 @@ fn ru(k: Key) -> &'static str {
         }
         Key::Language => "Язык",
         Key::ErrorTitle => "Что-то пошло не так",
-        Key::ErrNetwork => "Нет соединения. Проверьте сеть и повторите.",
+        Key::ErrNetwork => "Ошибка сети. Проверьте соединение и повторите.",
+        Key::ErrTimeout => "Сервер слишком долго отвечает. Повторите попытку.",
+        Key::ErrConnect => "Не удаётся связаться с сервером. Проверьте, что вы онлайн.",
         Key::ErrNotFound => "Здесь пусто: сабреддита или поста нет, либо он закрыт.",
         Key::ErrRateLimited => "Reddit просит не спешить. Повторите через минуту.",
         Key::ErrServer => "У Reddit неполадки. Повторите позже.",
@@ -205,7 +211,11 @@ impl Lang {
     pub fn error_text(self, e: &AppError) -> &'static str {
         match e {
             AppError::Api(a) => match a {
-                ApiError::Network(_) => self.t(Key::ErrNetwork),
+                ApiError::Network { kind, .. } => self.t(match kind {
+                    NetworkFailure::Timeout => Key::ErrTimeout,
+                    NetworkFailure::Connect => Key::ErrConnect,
+                    NetworkFailure::Other => Key::ErrNetwork,
+                }),
                 ApiError::NotFound => self.t(Key::ErrNotFound),
                 ApiError::RateLimited => self.t(Key::ErrRateLimited),
                 ApiError::Status(c) if *c >= 500 => self.t(Key::ErrServer),
@@ -313,9 +323,28 @@ mod tests {
     }
 
     #[test]
+    fn network_failures_read_differently() {
+        let text = |kind| {
+            Lang::En.error_text(&AppError::Api(ApiError::Network {
+                kind,
+                detail: String::new(),
+            }))
+        };
+        let (t, c, o) = (
+            text(NetworkFailure::Timeout),
+            text(NetworkFailure::Connect),
+            text(NetworkFailure::Other),
+        );
+        assert!(t != c && c != o && t != o);
+    }
+
+    #[test]
     fn every_error_has_text_in_every_language() {
         let errs = [
-            ApiError::Network("x".into()),
+            ApiError::Network {
+                kind: NetworkFailure::Other,
+                detail: "x".into(),
+            },
             ApiError::NotFound,
             ApiError::RateLimited,
             ApiError::Status(500),

@@ -223,7 +223,10 @@ mod tests {
             api.fetch_feed("nosleep", SortMode::New, None, 10)
                 .await
                 .unwrap_err(),
-            ApiError::Network(_)
+            ApiError::Network {
+                kind: nosleep_core::error::NetworkFailure::Connect,
+                ..
+            }
         ));
     }
 }

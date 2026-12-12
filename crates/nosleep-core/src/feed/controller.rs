@@ -293,7 +293,10 @@ mod tests {
     fn failed_page_keeps_list_and_cursor() {
         let repo = FakeRepo::new(vec![
             page(&["a"], Some("t3_a")),
-            Err(ApiError::Network("down".into())),
+            Err(ApiError::Network {
+                kind: crate::error::NetworkFailure::Connect,
+                detail: "down".into(),
+            }),
             page(&["b"], None),
         ]);
         let c = FeedController::new(repo.clone());

@@ -17,12 +17,29 @@ pub fn describe(e: &(dyn std::error::Error + 'static)) -> String {
     out
 }
 
+/// Why a request never got an answer. Finer reasons can be added later; a `match` over it
+/// is exhaustive on purpose, so a new one is a compile error until every screen handles it.
+/// In the browser the reason is hidden by `fetch`, so there it is always `Other`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NetworkFailure {
+    /// The server did not answer in time.
+    Timeout,
+    /// Could not open a connection: offline, DNS, refused.
+    Connect,
+    /// Anything else, or the reason is not known.
+    Other,
+}
+
 /// Everything that can go wrong while talking to Reddit.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ApiError {
-    /// No connection, DNS failure, timeout, CORS block.
-    #[error("network error: {0}")]
-    Network(String),
+    /// No connection, DNS failure, timeout, CORS block. `kind` is what a screen can act
+    /// on; `detail` is the full cause chain for the log (never shown to the user).
+    #[error("network error ({kind:?}): {detail}")]
+    Network {
+        kind: NetworkFailure,
+        detail: String,
+    },
     /// Reddit answered 429.
     #[error("rate limited by Reddit")]
     RateLimited,
@@ -50,7 +67,7 @@ impl AppError {
     pub fn is_expected(&self) -> bool {
         match self {
             AppError::Api(e) => match e {
-                ApiError::Network(_) | ApiError::RateLimited | ApiError::NotFound => true,
+                ApiError::Network { .. } | ApiError::RateLimited | ApiError::NotFound => true,
                 // 5xx are the server's problem, but a 4xx we did not foresee is ours.
                 ApiError::Status(code) => *code >= 500,
                 ApiError::Malformed(_) => false,
@@ -65,7 +82,11 @@ mod tests {
 
     #[test]
     fn expected_errors() {
-        assert!(AppError::from(ApiError::Network("x".into())).is_expected());
+        assert!(AppError::from(ApiError::Network {
+            kind: NetworkFailure::Other,
+            detail: "x".into()
+        })
+        .is_expected());
         assert!(AppError::from(ApiError::RateLimited).is_expected());
         assert!(AppError::from(ApiError::NotFound).is_expected());
         assert!(AppError::from(ApiError::Status(503)).is_expected());

@@ -4,7 +4,10 @@
 // The Routable derive emits an "unreachable call" lint in generated code.
 #[cfg(target_os = "android")]
 mod android_back;
-#[allow(unreachable_code)]
+#[expect(
+    unreachable_code,
+    reason = "the Routable derive emits an unreachable call"
+)]
 mod app;
 mod article_view;
 mod feed_pane;

@@ -9,6 +9,10 @@ license = "MIT"
 rust-version = "1.85"
 
 [workspace.lints.clippy]
+# A suppression is `#[expect(lint, reason = "...")]`: it says why, and warns once it is no
+# longer needed (so it cannot rot). Taken from the ws project.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
 dbg_macro = "deny"
 unwrap_used = "deny"
 print_stdout = "warn"

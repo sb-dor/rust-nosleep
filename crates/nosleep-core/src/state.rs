@@ -55,6 +55,42 @@ pub async fn handle<T>(
     })
 }
 
+/// The "done" step that cannot be skipped. A controller action ends with `Idle`; but the
+/// UI runtime cancels a task when its screen goes away (the future is dropped mid-await),
+/// and a panic unwinds past the last line. Either would leave the state at `Processing`
+/// for ever. The guard sets the settled state (`settle` of the current one) when it is
+/// dropped without `done`. (Idea from the `ws` project: exactly one terminal event.)
+pub struct SettleGuard<'a, S: Clone> {
+    cell: &'a StateCell<S>,
+    settle: fn(&S) -> S,
+    armed: bool,
+}
+
+impl<'a, S: Clone> SettleGuard<'a, S> {
+    pub fn new(cell: &'a StateCell<S>, settle: fn(&S) -> S) -> Self {
+        Self {
+            cell,
+            settle,
+            armed: true,
+        }
+    }
+
+    /// Normal end: publishes `last` and disarms the guard.
+    pub fn done(mut self, last: S) {
+        self.armed = false;
+        self.cell.set(last);
+    }
+}
+
+impl<S: Clone> Drop for SettleGuard<'_, S> {
+    fn drop(&mut self) {
+        if self.armed {
+            let next = (self.settle)(&self.cell.get());
+            self.cell.set(next);
+        }
+    }
+}
+
 /// Where every handled error goes first (the "observer"). Expected failures only reach
 /// the log; unexpected ones are also what a crash reporter would receive.
 pub fn observe(error: &AppError) {
@@ -63,6 +99,18 @@ pub fn observe(error: &AppError) {
     } else {
         tracing::error!(%error, "unexpected failure");
     }
+}
+
+/// Test helper: polls a future once (so it starts and parks), then drops it, the way a UI
+/// runtime cancels a task whose screen went away.
+#[cfg(test)]
+pub(crate) fn start_then_cancel<F: std::future::Future>(f: F) {
+    use std::task::{Context, Poll};
+    let mut f = Box::pin(f);
+    let waker = futures::task::noop_waker();
+    let mut cx = Context::from_waker(&waker);
+    assert!(matches!(f.as_mut().poll(&mut cx), Poll::Pending));
+    drop(f);
 }
 
 #[cfg(test)]

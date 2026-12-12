@@ -1,7 +1,7 @@
 use super::data::ArticleRepository;
 use crate::error::AppError;
 use crate::models::Article;
-use crate::state::{handle, StateCell};
+use crate::state::{handle, SettleGuard, StateCell};
 use futures::lock::Mutex;
 use std::rc::Rc;
 
@@ -29,6 +29,13 @@ impl ArticleState {
             ArticleState::Idle(d) | ArticleState::Processing(d) | ArticleState::Successful(d) => d,
             ArticleState::Error { data, .. } => data,
         }
+    }
+}
+
+impl ArticleState {
+    /// The state an interrupted action leaves behind: `Idle` with the data as it is now.
+    pub fn settled(&self) -> ArticleState {
+        ArticleState::Idle(self.data().clone())
     }
 }
 
@@ -68,6 +75,7 @@ impl ArticleController {
             id: id.to_owned(),
             ..ArticleData::default()
         };
+        let settle = SettleGuard::new(&self.cell, ArticleState::settled);
         self.cell.set(ArticleState::Processing(data.clone()));
         match handle(self.repo.article(id)).await {
             Ok(article) => {
@@ -84,7 +92,7 @@ impl ArticleController {
                 });
             }
         }
-        self.cell.set(ArticleState::Idle(data));
+        settle.done(ArticleState::Idle(data));
     }
 }
 
@@ -121,5 +129,21 @@ mod tests {
         assert!(d.article.is_none());
         assert_eq!(d.error, Some(AppError::Api(ApiError::RateLimited)));
         assert_eq!(d.id, "abc");
+    }
+
+    struct Hanging;
+    #[async_trait(?Send)]
+    impl ArticleRepository for Hanging {
+        async fn article(&self, _id: &str) -> Result<Article, ApiError> {
+            futures::future::pending().await
+        }
+    }
+
+    #[test]
+    fn cancelled_load_does_not_stay_processing() {
+        let c = ArticleController::new(Rc::new(Hanging));
+        crate::state::start_then_cancel(c.load("abc"));
+        assert!(matches!(c.state(), ArticleState::Idle(_)));
+        assert_eq!(c.state().data().id, "abc", "the id stays for a retry");
     }
 }

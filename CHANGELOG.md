@@ -15,6 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions follow SemVer.
 - Markdown links open in a new tab with `rel="noopener noreferrer"`.
 
 ### Changed
+- Network failures are typed (timeout / cannot connect / other) and each has its own message.
+- A controller action that is cancelled (screen closed mid-request) or panics still ends in `Idle` (`SettleGuard`).
 - One `handle` funnel for failed actions (observer first, then the `Error` state, then `Idle`); a panic hook writes unhandled panics to the log.
 - `HttpRedditApi::new` returns a `Result` instead of panicking.
 - Error messages keep the whole cause chain.

@@ -1,7 +1,7 @@
 use super::data::FeedRepository;
 use crate::error::AppError;
 use crate::models::{Post, SortMode};
-use crate::state::{handle, StateCell};
+use crate::state::{handle, SettleGuard, StateCell};
 use futures::lock::Mutex;
 use std::rc::Rc;
 
@@ -39,6 +39,10 @@ impl FeedState {
             FeedState::Idle(d) | FeedState::Processing(d) | FeedState::Successful(d) => d,
             FeedState::Error { data, .. } => data,
         }
+    }
+    /// The state an interrupted action leaves behind: `Idle` with the data as it is now.
+    pub fn settled(&self) -> FeedState {
+        FeedState::Idle(self.data().clone())
     }
     pub fn is_processing(&self) -> bool {
         matches!(self, FeedState::Processing(_))
@@ -88,6 +92,7 @@ impl FeedController {
             sort,
             ..FeedData::default()
         };
+        let settle = SettleGuard::new(&self.cell, FeedState::settled);
         self.cell.set(FeedState::Processing(data.clone()));
         match handle(self.repo.page(subreddit, sort, None)).await {
             Ok(page) => {
@@ -106,7 +111,7 @@ impl FeedController {
                 });
             }
         }
-        self.cell.set(FeedState::Idle(data));
+        settle.done(FeedState::Idle(data));
     }
 
     /// Appends the next page. Safe to call on every scroll event near the bottom.
@@ -125,6 +130,7 @@ impl FeedController {
         if !data.has_more || data.after != wanted_cursor {
             return;
         }
+        let settle = SettleGuard::new(&self.cell, FeedState::settled);
         self.cell.set(FeedState::Processing(data.clone()));
         match handle(
             self.repo
@@ -148,7 +154,7 @@ impl FeedController {
                 });
             }
         }
-        self.cell.set(FeedState::Idle(data));
+        settle.done(FeedState::Idle(data));
     }
 }
 
@@ -360,5 +366,49 @@ mod tests {
         assert_eq!(d.subreddit, "other");
         assert_eq!(d.sort, SortMode::Top);
         assert_eq!(d.posts.len(), 1);
+    }
+
+    /// A repository whose request never finishes.
+    struct HangingRepo;
+    #[async_trait(?Send)]
+    impl FeedRepository for HangingRepo {
+        async fn page(
+            &self,
+            _s: &str,
+            _o: SortMode,
+            _a: Option<&str>,
+        ) -> Result<FeedPage, ApiError> {
+            futures::future::pending().await
+        }
+    }
+
+    #[test]
+    fn cancelled_load_does_not_stay_processing() {
+        let c = FeedController::new(Rc::new(HangingRepo));
+        let log = record(&c);
+        crate::state::start_then_cancel(c.load("nosleep", SortMode::New));
+        assert_eq!(names(&log), ["processing", "idle"]);
+        assert!(matches!(c.state(), FeedState::Idle(_)));
+    }
+
+    #[test]
+    fn cancelled_load_frees_the_queue() {
+        let c = FeedController::new(Rc::new(HangingRepo));
+        crate::state::start_then_cancel(c.load("nosleep", SortMode::New));
+        // The lock went away with the dropped future: nothing waits behind a dead call.
+        assert!(c.queue.try_lock().is_some());
+    }
+
+    #[test]
+    fn cancelled_page_keeps_the_list() {
+        let repo = FakeRepo::new(vec![page(&["a"], Some("t3_a"))]);
+        let c = FeedController::new(repo);
+        block_on(c.load("nosleep", SortMode::New));
+        // The fake yields once before answering, so the page request is parked here.
+        crate::state::start_then_cancel(c.paginate());
+        let st = c.state();
+        assert!(matches!(st, FeedState::Idle(_)));
+        assert_eq!(st.data().posts.len(), 1);
+        assert_eq!(st.data().after.as_deref(), Some("t3_a"));
     }
 }
